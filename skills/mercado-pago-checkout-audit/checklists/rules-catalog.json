@@ -1,0 +1,946 @@
+{
+  "version": "1.0.0",
+  "p0Cap": 69,
+  "validStatuses": ["pass", "partial", "fail", "unverified", "na"],
+  "statusScores": {
+    "pass": 1,
+    "partial": 0.5,
+    "fail": 0,
+    "unverified": 0
+  },
+  "validModes": [
+    "checkout_pro",
+    "checkout_bricks",
+    "checkout_api_orders",
+    "checkout_api_payments",
+    "pix",
+    "boleto"
+  ],
+  "pillars": [
+    {
+      "id": "security_credentials",
+      "weight": 25,
+      "title": {
+        "pt": "Segurança & Credenciais",
+        "en": "Security & Credentials"
+      }
+    },
+    {
+      "id": "architecture_sdk",
+      "weight": 15,
+      "title": {
+        "pt": "Arquitetura & SDK",
+        "en": "Architecture & SDK"
+      }
+    },
+    {
+      "id": "payload_antifraud",
+      "weight": 20,
+      "title": {
+        "pt": "Qualidade do Payload & Antifraude",
+        "en": "Payload Quality & Antifraud"
+      }
+    },
+    {
+      "id": "idempotency_consistency",
+      "weight": 15,
+      "title": {
+        "pt": "Idempotência & Consistência Transacional",
+        "en": "Idempotency & Transactional Consistency"
+      }
+    },
+    {
+      "id": "webhooks_reconciliation",
+      "weight": 15,
+      "title": {
+        "pt": "Webhooks & Reconciliação",
+        "en": "Webhooks & Reconciliation"
+      }
+    },
+    {
+      "id": "ux_sandbox_homologation",
+      "weight": 10,
+      "title": {
+        "pt": "UX & Homologação Sandbox",
+        "en": "UX & Sandbox Homologation"
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "SEC-01",
+      "pillar": "security_credentials",
+      "severity": "P0",
+      "weight": 6,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Zero Access Token no frontend ou hardcoded",
+        "en": "Zero Access Token in frontend or hardcoded"
+      },
+      "why": {
+        "pt": "Expor o Access Token no browser ou no código-fonte permite que atacantes emitam reembolsos, consultem vendas e alterem a conta vendedora.",
+        "en": "Exposing the Access Token in browser code or source files allows attackers to issue refunds, inspect sales, and compromise the seller account."
+      },
+      "passCriteria": {
+        "pt": "Nenhum APP_USR- ou TEST- secret presente em código frontend, prefixos NEXT_PUBLIC_/VITE_/REACT_APP_/NUXT_PUBLIC_ ou literals hardcoded.",
+        "en": "No APP_USR- or TEST- secret in frontend code, NEXT_PUBLIC_/VITE_/REACT_APP_/NUXT_PUBLIC_ env vars, or hardcoded literals."
+      },
+      "fixGuide": {
+        "pt": "Mova todas as chamadas autenticadas para o backend, use apenas Public Key no frontend e rotacione imediatamente qualquer token que tenha sido exposto.",
+        "en": "Move all authenticated calls to the backend, expose only the Public Key on the frontend, and immediately rotate any exposed token."
+      }
+    },
+    {
+      "id": "SEC-02",
+      "pillar": "security_credentials",
+      "severity": "P0",
+      "weight": 5,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Variáveis de ambiente e .env protegido no .gitignore",
+        "en": "Environment variables and .env protected in .gitignore"
+      },
+      "why": {
+        "pt": "Comitar arquivos .env em repositórios Git causa vazamento permanente de credenciais e reprovação imediata em auditorias de segurança.",
+        "en": "Committing .env files to Git causes permanent credential leaks and immediate failure in security reviews."
+      },
+      "passCriteria": {
+        "pt": "Credenciais lidas via process.env / os.getenv / getenv e .env listado no .gitignore (mantendo apenas .env.example sem segredos reais).",
+        "en": "Credentials loaded from process.env / os.getenv / getenv and .env listed in .gitignore (keeping only .env.example without real secrets)."
+      },
+      "fixGuide": {
+        "pt": "Adicione .env e .env.* (exceto !.env.example) ao .gitignore, remova segredos do histórico Git se já comitados e crie .env.example com placeholders.",
+        "en": "Add .env and .env.* (except !.env.example) to .gitignore, scrub secrets from Git history if committed, and provide .env.example with placeholders."
+      }
+    },
+    {
+      "id": "SEC-03",
+      "pillar": "security_credentials",
+      "severity": "P0",
+      "weight": 5,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Segregação estrita Sandbox (TEST-) vs Produção (APP_USR-)",
+        "en": "Strict Sandbox (TEST-) vs Production (APP_USR-) segregation"
+      },
+      "why": {
+        "pt": "Misturar Public Key de um ambiente com Access Token de outro gera 401/invalid_token, falhas de tokenização e transações fantasmas.",
+        "en": "Mixing Public Key and Access Token across environments or apps causes 401/invalid_token errors, tokenization failures, and mismatched payments."
+      },
+      "passCriteria": {
+        "pt": "Pares Public Key e Access Token pertencem à mesma aplicação e ao mesmo ambiente (ambos TEST- em sandbox ou ambos APP_USR- em produção).",
+        "en": "Public Key and Access Token pairs belong to the same application and environment (both TEST- in sandbox or both APP_USR- in production)."
+      },
+      "fixGuide": {
+        "pt": "Separe arquivos/ambientes de staging e produção e valide a paridade com scripts/check-sandbox-api.mjs antes de homologar.",
+        "en": "Separate staging and production environments and verify key parity using scripts/check-sandbox-api.mjs before homologation."
+      }
+    },
+    {
+      "id": "SEC-04",
+      "pillar": "security_credentials",
+      "severity": "P0",
+      "weight": 4,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "HTTPS (TLS 1.2+) em checkout, back_urls e notification_url",
+        "en": "HTTPS (TLS 1.2+) on checkout, back_urls, and notification_url"
+      },
+      "why": {
+        "pt": "O Mercado Pago rejeita auto_return e webhooks inseguros em produção; HTTP expõe tokens e dados de compra a interceptação.",
+        "en": "Mercado Pago rejects auto_return and insecure webhooks in production; HTTP exposes session tokens and order data to interception."
+      },
+      "passCriteria": {
+        "pt": "Nenhuma URL externa http:// em back_urls, notification_url ou chamadas de API (localhost permitido apenas sob guard de desenvolvimento).",
+        "en": "No external http:// URLs in back_urls, notification_url, or API calls (localhost allowed only behind a development guard)."
+      },
+      "fixGuide": {
+        "pt": "Configure URLs públicas com https:// via variáveis de ambiente (APP_URL / WEBHOOK_URL) e use túnel HTTPS (ex: ngrok/cloudflared) ao testar webhooks locais.",
+        "en": "Use https:// public URLs via environment variables (APP_URL / WEBHOOK_URL) and an HTTPS tunnel (e.g., ngrok/cloudflared) for local webhook tests."
+      }
+    },
+    {
+      "id": "SEC-05",
+      "pillar": "security_credentials",
+      "severity": "P0",
+      "weight": 4,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Conformidade PCI-DSS SAQ A (sem dados brutos de cartão no backend)",
+        "en": "PCI-DSS SAQ A compliance (no raw card data on backend)"
+      },
+      "why": {
+        "pt": "Receber ou armazenar número completo do cartão (PAN), CVV ou validade no seu servidor exige certificação PCI completa e reprova a integração.",
+        "en": "Handling or storing raw card PAN, CVV, or expiration on your server expands PCI scope dramatically and causes compliance failure."
+      },
+      "passCriteria": {
+        "pt": "Apenas token de cartão gerado pelo SDK MP/Bricks no browser trafega até o backend; zero storage ou leitura de card_number/cvv/security_code no servidor.",
+        "en": "Only Mercado Pago SDK/Brick-generated card tokens reach the backend; zero handling or storage of card_number/cvv/security_code on the server."
+      },
+      "fixGuide": {
+        "pt": "Substitua formulários próprios por Checkout Pro, Checkout Bricks ou MercadoPago.js Secure Fields/cardToken no frontend.",
+        "en": "Replace custom raw card inputs with Checkout Pro, Checkout Bricks, or MercadoPago.js Secure Fields/cardToken on the frontend."
+      }
+    },
+    {
+      "id": "SEC-06",
+      "pillar": "security_credentials",
+      "severity": "P1",
+      "weight": 1,
+      "appliesTo": ["all"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Logs seguros sem vazamento de tokens ou PII",
+        "en": "Safe logging without leaking tokens or PII"
+      },
+      "why": {
+        "pt": "Registrar headers Authorization, webhook secrets ou objetos inteiros de req/res em logs cria risco de exposição em ferramentas de observabilidade.",
+        "en": "Logging Authorization headers, webhook secrets, or full req/res payloads exposes sensitive data in observability platforms."
+      },
+      "passCriteria": {
+        "pt": "Nenhum console.log/logger imprimindo accessToken, webhookSecret, x-signature completo ou payload sensível sem mascaramento.",
+        "en": "No console.log/logger printing accessToken, webhookSecret, raw credentials, or unmasked sensitive payloads."
+      },
+      "fixGuide": {
+        "pt": "Registre apenas IDs de correlação (order_id, payment_id, external_reference, status, status_detail) e mascare segredos e e-mails/documentos.",
+        "en": "Log only correlation IDs (order_id, payment_id, external_reference, status, status_detail) and redact secrets and PII."
+      }
+    },
+    {
+      "id": "ARCH-01",
+      "pillar": "architecture_sdk",
+      "severity": "P0",
+      "weight": 5,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Criação server-side com preço recalculado no backend",
+        "en": "Server-side creation with backend-recalculated amount"
+      },
+      "why": {
+        "pt": "Aceitar transaction_amount, total ou unit_price vindo direto do body do cliente permite fraude de preço (ex: pagar R$ 0,01 por um produto de R$ 500).",
+        "en": "Trusting transaction_amount, total, or unit_price straight from the client request allows price tampering (e.g., paying $0.01 for a $500 item)."
+      },
+      "passCriteria": {
+        "pt": "Preferências, Orders e Payments são criados exclusivamente no backend buscando preços reais do banco de dados/catálogo do servidor.",
+        "en": "Preferences, Orders, and Payments are created strictly server-side using authoritative prices fetched from the backend database/catalog."
+      },
+      "fixGuide": {
+        "pt": "Receba apenas IDs de produto e quantidades do frontend; busque unit_price no servidor, calcule o total e gere o payload para o Mercado Pago.",
+        "en": "Accept only item IDs and quantities from the client; fetch unit_price on the server, compute totals, and build the Mercado Pago payload."
+      }
+    },
+    {
+      "id": "ARCH-02",
+      "pillar": "architecture_sdk",
+      "severity": "P1",
+      "weight": 3,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "SDK oficial do Mercado Pago atualizado",
+        "en": "Up-to-date official Mercado Pago SDK"
+      },
+      "why": {
+        "pt": "SDKs oficiais atualizados (ex: mercadopago v2+) mantêm compatibilidade com Orders API, headers recomendados e patches de segurança.",
+        "en": "Updated official SDKs (e.g., mercadopago v2+) track Orders API contracts, recommended headers, and security patches."
+      },
+      "passCriteria": {
+        "pt": "Dependência oficial instalada em versão recente (Node mercadopago >= 2.x) ou cliente HTTP encapsulado seguindo a especificação v1 atual.",
+        "en": "Official SDK installed on a current major version (Node mercadopago >= 2.x) or encapsulated HTTP client matching current v1 specs."
+      },
+      "fixGuide": {
+        "pt": "Atualize para o SDK oficial mais recente (ex: npm install mercadopago@latest) e substitua chamadas legadas v1 deprecadas (configure -> MercadoPagoConfig).",
+        "en": "Upgrade to the latest official SDK (e.g., npm install mercadopago@latest) and migrate deprecated calls (configure -> MercadoPagoConfig)."
+      }
+    },
+    {
+      "id": "ARCH-03",
+      "pillar": "architecture_sdk",
+      "severity": "P1",
+      "weight": 3,
+      "appliesTo": ["checkout_bricks", "checkout_api_orders", "checkout_api_payments"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Uso da Orders API (/v1/orders) em novas integrações",
+        "en": "Orders API (/v1/orders) adoption for new integrations"
+      },
+      "why": {
+        "pt": "A Orders API (/v1/orders) é o padrão moderno do Mercado Pago com 3DS 2.0 nativo, captura manual/automática e múltiplas transações; /v1/payments é legado.",
+        "en": "Orders API (/v1/orders) is Mercado Pago's modern standard with native 3DS 2.0, manual/automatic capture, and multi-transaction support; /v1/payments is legacy."
+      },
+      "passCriteria": {
+        "pt": "Uso de /v1/orders (ou Order SDK) para integrações novas, ou plano de migração/coexistência explícito quando ainda usando /v1/payments.",
+        "en": "Uses /v1/orders (or Order SDK) for new integrations, or documents an explicit coexistence/migration plan when maintaining /v1/payments."
+      },
+      "fixGuide": {
+        "pt": "Para novos projetos adote POST /v1/orders e escute tópicos webhook 'order'. Se mantiver /v1/payments em legado, documente e valide coexistência.",
+        "en": "Adopt POST /v1/orders and listen to 'order' webhook topics for new projects. If maintaining legacy /v1/payments, document coexistence."
+      }
+    },
+    {
+      "id": "ARCH-04",
+      "pillar": "architecture_sdk",
+      "severity": "P1",
+      "weight": 3,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Timeout HTTP (10-15s) e tratamento seguro de erros 4xx/5xx",
+        "en": "HTTP timeout (10-15s) and safe 4xx/5xx error handling"
+      },
+      "why": {
+        "pt": "Sem timeout, indisponibilidades travam workers do servidor. Retries cegos em 4xx ou sem idempotência geram cobranças duplicadas.",
+        "en": "Without timeouts, upstream stalls exhaust server workers. Blind retries on 4xx or without idempotency cause duplicate charges."
+      },
+      "passCriteria": {
+        "pt": "Timeout configurado (AbortSignal.timeout, timeout ms/s ou config SDK) e try/catch tratando erros 4xx (sem retry) e 5xx/rede (retry limitado com backoff).",
+        "en": "Explicit timeout configured (AbortSignal.timeout, SDK timeout) and try/catch separating 4xx (no retry) from 5xx/network (bounded backoff retry)."
+      },
+      "fixGuide": {
+        "pt": "Defina timeout entre 10000ms e 15000ms nas chamadas à API MP e aplique retry exponencial apenas para 5xx/falha de rede mantendo a mesma X-Idempotency-Key.",
+        "en": "Set a 10000-15000ms timeout on Mercado Pago API calls and retry only 5xx/network errors while reusing the exact same X-Idempotency-Key."
+      }
+    },
+    {
+      "id": "ARCH-05",
+      "pillar": "architecture_sdk",
+      "severity": "P2",
+      "weight": 1,
+      "appliesTo": ["all"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Camada/serviço de pagamento desacoplado dos controllers",
+        "en": "Dedicated payment service layer decoupled from controllers"
+      },
+      "why": {
+        "pt": "Isolar o gateway facilita testes unitários, troca de API (/v1/payments -> /v1/orders), auditoria de segurança e manutenção.",
+        "en": "Isolating the payment gateway simplifies unit testing, API migration (/v1/payments -> /v1/orders), security audits, and maintenance."
+      },
+      "passCriteria": {
+        "pt": "Lógica do Mercado Pago encapsulada em módulo/serviço dedicado (ex: paymentService, mercadopagoClient) fora das rotas/componentes UI.",
+        "en": "Mercado Pago logic encapsulated in a dedicated service/module (e.g., paymentService, mercadopagoClient) outside raw route handlers or UI."
+      },
+      "fixGuide": {
+        "pt": "Extraia criação de preferência/ordem, consulta de status e verificação de assinatura para um serviço próprio (ex: src/services/mercadoPagoService.js).",
+        "en": "Extract preference/order creation, status lookup, and signature verification into a dedicated service (e.g., src/services/mercadoPagoService.js)."
+      }
+    },
+    {
+      "id": "QUAL-01",
+      "pillar": "payload_antifraud",
+      "severity": "P0",
+      "weight": 5,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "external_reference único vinculando transação ao pedido interno",
+        "en": "Unique external_reference linking transaction to internal order"
+      },
+      "why": {
+        "pt": "Sem external_reference é impossível conciliar com segurança webhooks, chargebacks e relatórios financeiros do Mercado Pago com o seu banco de dados.",
+        "en": "Without external_reference, reliably reconciling webhooks, chargebacks, and Mercado Pago financial reports with your database is impossible."
+      },
+      "passCriteria": {
+        "pt": "Campo external_reference enviado em toda criação de preferência, order ou payment usando identificador único do pedido interno.",
+        "en": "external_reference sent on every preference, order, or payment creation using the unique internal order identifier."
+      },
+      "fixGuide": {
+        "pt": "Defina external_reference: order.id (ou UUID único do pedido) antes de enviar o POST ao Mercado Pago e salve esse vínculo no banco.",
+        "en": "Set external_reference: order.id (or a unique order UUID) in every Mercado Pago POST payload and index it in your database."
+      }
+    },
+    {
+      "id": "QUAL-02",
+      "pillar": "payload_antifraud",
+      "severity": "P1",
+      "weight": 2,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "statement_descriptor claro (até 13 caracteres)",
+        "en": "Clear statement_descriptor (up to 13 characters)"
+      },
+      "why": {
+        "pt": "Identificação clara na fatura reduz contestações (chargebacks) por não reconhecimento e melhora a nota no pilar Experiência do Comprador.",
+        "en": "Clear billing statement text reduces 'unrecognized charge' chargebacks and boosts the Buyer Experience quality score."
+      },
+      "passCriteria": {
+        "pt": "Campo statement_descriptor presente e com comprimento <= 13 caracteres alfanuméricos reconhecíveis pelo cliente.",
+        "en": "statement_descriptor present and <= 13 recognizable alphanumeric characters."
+      },
+      "fixGuide": {
+        "pt": "Inclua statement_descriptor (ex: 'MINHALOJA' — máximo 13 caracteres, sem símbolos especiais) nas preferências e pagamentos.",
+        "en": "Add statement_descriptor (e.g., 'MYSTORE' — max 13 characters, no special symbols) to preferences and payments."
+      }
+    },
+    {
+      "id": "QUAL-03",
+      "pillar": "payload_antifraud",
+      "severity": "P1",
+      "weight": 3,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "items[] completo com category_id e metadados",
+        "en": "Complete items[] with category_id and metadata"
+      },
+      "why": {
+        "pt": "A Qualidade da Integração avalia fortemente o preenchimento de id, title, description, category_id, quantity e unit_price para calibrar o antifraude.",
+        "en": "Integration Quality heavily scores id, title, description, category_id, quantity, and unit_price to improve antifraud accuracy and approval rates."
+      },
+      "passCriteria": {
+        "pt": "Array items contém id, title, description, category_id oficial, quantity e unit_price coerentes.",
+        "en": "items array includes id, title, description, valid category_id, quantity, and unit_price."
+      },
+      "fixGuide": {
+        "pt": "Enriqueça cada item (ou additional_info.items na Payments API) com category_id (ex: 'electronics', 'services', 'others') e descrição objetiva.",
+        "en": "Enrich every item (or additional_info.items in Payments API) with category_id (e.g., 'electronics', 'services', 'others') and clear description."
+      }
+    },
+    {
+      "id": "QUAL-04",
+      "pillar": "payload_antifraud",
+      "severity": "P1",
+      "weight": 3,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Objeto payer enriquecido (identificação, nome, telefone e endereço)",
+        "en": "Enriched payer object (identification, name, phone, address)"
+      },
+      "why": {
+        "pt": "Enviar apenas e-mail reduz a taxa de aprovação no motor de risco do Mercado Pago e gera alertas na medição oficial de qualidade.",
+        "en": "Sending only payer email hurts approval rates in Mercado Pago's risk engine and lowers the official quality score."
+      },
+      "passCriteria": {
+        "pt": "payer inclui email, first_name, last_name e identification (CPF/CNPJ/doc local), além de phone e address quando aplicável.",
+        "en": "payer includes email, first_name, last_name, and identification (tax ID), plus phone and address when available."
+      },
+      "fixGuide": {
+        "pt": "Envie os dados cadastrais do comprador já coletados no checkout dentro de payer (CPF/CNPJ obrigatório para Boleto e recomendado em Pix/Cartão).",
+        "en": "Include checkout buyer fields inside payer (tax ID is mandatory for Boleto and strongly recommended for Pix/Card)."
+      }
+    },
+    {
+      "id": "QUAL-05",
+      "pillar": "payload_antifraud",
+      "severity": "P1",
+      "weight": 3,
+      "appliesTo": ["checkout_bricks", "checkout_api_orders", "checkout_api_payments"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Device ID (security.js / sdk-js) e header X-meli-session-id",
+        "en": "Device ID (security.js / sdk-js) and X-meli-session-id header"
+      },
+      "why": {
+        "pt": "O Device Fingerprint é um dos fatores de maior impacto na aprovação de pagamentos com cartão e na prevenção de fraudes.",
+        "en": "Device fingerprinting is one of the highest-impact signals for card payment approval rates and fraud prevention."
+      },
+      "passCriteria": {
+        "pt": "Frontend carrega @mercadopago/sdk-js ou security.js (view=checkout) e envia o deviceId no header X-meli-session-id em integrações API customizadas.",
+        "en": "Frontend loads @mercadopago/sdk-js or security.js (view=checkout) and forwards deviceId in X-meli-session-id header for custom API integrations."
+      },
+      "fixGuide": {
+        "pt": "Adicione <script src='https://www.mercadopago.com/v2/security.js' view='checkout'></script> (ou use @mercadopago/sdk-js) e repasse MP_DEVICE_SESSION_ID no header X-meli-session-id.",
+        "en": "Load <script src='https://www.mercadopago.com/v2/security.js' view='checkout'></script> (or @mercadopago/sdk-js) and forward MP_DEVICE_SESSION_ID as X-meli-session-id."
+      }
+    },
+    {
+      "id": "QUAL-06",
+      "pillar": "payload_antifraud",
+      "severity": "P1",
+      "weight": 3,
+      "appliesTo": ["checkout_bricks", "checkout_api_orders", "checkout_api_payments"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Bloco additional_info completo (items, payer, shipments)",
+        "en": "Complete additional_info block (items, payer, shipments)"
+      },
+      "why": {
+        "pt": "Fornecer contexto adicional de entrega e histórico do comprador aumenta a pontuação do pilar Aprovação de Pagamentos.",
+        "en": "Providing extra item, buyer, and shipping context boosts the Payment Approval pillar score."
+      },
+      "passCriteria": {
+        "pt": "Payload contém additional_info com items (e payer/shipments para bens físicos).",
+        "en": "Payload includes additional_info with items (plus payer/shipments for physical goods)."
+      },
+      "fixGuide": {
+        "pt": "Inclua additional_info.items, additional_info.payer (registration_date/phone/address) e additional_info.shipments.receiver_address quando houver frete.",
+        "en": "Add additional_info.items, additional_info.payer (registration_date/phone/address), and additional_info.shipments.receiver_address when shipping applies."
+      }
+    },
+    {
+      "id": "QUAL-07",
+      "pillar": "payload_antifraud",
+      "severity": "P2",
+      "weight": 1,
+      "appliesTo": ["all"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Uso consciente de binary_mode e date_of_expiration",
+        "en": "Intentional binary_mode and date_of_expiration configuration"
+      },
+      "why": {
+        "pt": "Definir expiração em Pix/Boleto/Preferências evita estoque travado; binary_mode controla se pagamentos ficam em análise manual.",
+        "en": "Setting expiration for Pix/Boleto/Preferences avoids stuck inventory; binary_mode controls manual review states."
+      },
+      "passCriteria": {
+        "pt": "date_of_expiration ou expiration_date_to configurado (especialmente em Pix/Boleto) e binary_mode alinhado à regra de negócio.",
+        "en": "date_of_expiration or expiration_date_to set (especially for Pix/Boleto) and binary_mode aligned with business policy."
+      },
+      "fixGuide": {
+        "pt": "Configure expiração em ISO 8601 com timezone (ex: 30min para Pix, 3 dias para Boleto) e ative binary_mode apenas se não puder lidar com status in_process.",
+        "en": "Set ISO 8601 expiration with timezone (e.g., 30min for Pix, 3 days for Boleto) and enable binary_mode only if your flow cannot wait for in_process."
+      }
+    },
+    {
+      "id": "IDEM-01",
+      "pillar": "idempotency_consistency",
+      "severity": "P0",
+      "weight": 5,
+      "appliesTo": ["checkout_bricks", "checkout_api_orders", "checkout_api_payments", "pix", "boleto"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Header X-Idempotency-Key (UUID v4) em criações e reembolsos",
+        "en": "X-Idempotency-Key (UUID v4) header on creates and refunds"
+      },
+      "why": {
+        "pt": "Requisito obrigatório do Mercado Pago: sem X-Idempotency-Key, retries de rede ou duplo clique podem cobrar ou reembolsar o cliente duas vezes.",
+        "en": "Mandatory Mercado Pago requirement: without X-Idempotency-Key, network retries or double-clicks can double-charge or double-refund buyers."
+      },
+      "passCriteria": {
+        "pt": "Header X-Idempotency-Key enviado com UUID v4 (crypto.randomUUID() ou chave determinística por tentativa) em POST de orders, payments e refunds.",
+        "en": "X-Idempotency-Key header sent with a UUID v4 (crypto.randomUUID() or deterministic per-attempt key) on POST orders, payments, and refunds."
+      },
+      "fixGuide": {
+        "pt": "Gere um UUID v4 único por tentativa de cobrança/reembolso (persista se for fazer retry) e envie no header X-Idempotency-Key (ou requestOptions.idempotencyKey no SDK v2).",
+        "en": "Generate a unique UUID v4 per payment/refund attempt (reuse it across retries) and send it in X-Idempotency-Key (or requestOptions.idempotencyKey in SDK v2)."
+      }
+    },
+    {
+      "id": "IDEM-02",
+      "pillar": "idempotency_consistency",
+      "severity": "P0",
+      "weight": 4,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": false,
+      "title": {
+        "pt": "Cross-Check de valor e moeda antes de aprovar o pedido",
+        "en": "Amount and currency cross-check before fulfilling order"
+      },
+      "why": {
+        "pt": "Validar apenas status === 'approved' sem conferir transaction_amount e currency_id abre brecha para aprovação de pedidos subfaturados.",
+        "en": "Checking only status === 'approved' without verifying transaction_amount and currency_id lets underpaid orders get fulfilled."
+      },
+      "passCriteria": {
+        "pt": "Antes de liberar produto/serviço, o código compara valor pago e moeda retornados pela API MP com o total esperado gravado no banco.",
+        "en": "Before fulfilling an order, code compares the paid amount and currency returned by the MP API against the expected database order total."
+      },
+      "fixGuide": {
+        "pt": "Compare Math.abs(mpAmount - dbOrder.total) < 0.01 (ou em centavos inteiros) e mpCurrency === dbOrder.currency antes de marcar o pedido como pago.",
+        "en": "Compare Math.abs(mpAmount - dbOrder.total) < 0.01 (or integer cents) and mpCurrency === dbOrder.currency before marking the order paid."
+      }
+    },
+    {
+      "id": "IDEM-03",
+      "pillar": "idempotency_consistency",
+      "severity": "P0",
+      "weight": 3,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": false,
+      "title": {
+        "pt": "Processamento idempotente de status no banco de dados",
+        "en": "Idempotent database status transitions"
+      },
+      "why": {
+        "pt": "Webhooks do Mercado Pago podem ser entregues mais de uma vez; reprocessar 'approved' não pode duplicar créditos, notas fiscais ou envios.",
+        "en": "Mercado Pago webhooks follow at-least-once delivery; replaying 'approved' must never duplicate credits, invoices, or shipments."
+      },
+      "passCriteria": {
+        "pt": "Uso de transação atômica/lock condicional (ex: UPDATE ... WHERE status != 'paid') ou tabela de eventos processados com chave única.",
+        "en": "Atomic transaction/conditional update (e.g., UPDATE ... WHERE status != 'paid') or processed-events table with unique constraint."
+      },
+      "fixGuide": {
+        "pt": "Guarde event/notification ID em coluna UNIQUE ou valide a transição de estado dentro de transação antes de disparar efeitos colaterais (e-mail, liberação).",
+        "en": "Record processed event IDs under a UNIQUE constraint or guard state transitions inside a DB transaction before triggering side effects."
+      }
+    },
+    {
+      "id": "IDEM-04",
+      "pillar": "idempotency_consistency",
+      "severity": "P1",
+      "weight": 2,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Tratamento explícito de todos os status do ciclo de vida",
+        "en": "Explicit handling of full payment lifecycle statuses"
+      },
+      "why": {
+        "pt": "Tratar apenas 'approved' e 'rejected' ignora pendências, estornos e chargebacks, causando inconsistência financeira grave.",
+        "en": "Handling only 'approved' and 'rejected' misses pending, refund, and chargeback states, creating severe accounting drift."
+      },
+      "passCriteria": {
+        "pt": "Mapeamento explícito para approved/processed, pending/in_process, rejected/failed, cancelled, refunded e charged_back.",
+        "en": "Explicit mapping for approved/processed, pending/in_process, rejected/failed, cancelled, refunded, and charged_back."
+      },
+      "fixGuide": {
+        "pt": "Centralize uma função mapMpStatus(status) cobrindo aprovação, pendência, recusa, cancelamento, reembolso e chargeback com ações claras.",
+        "en": "Centralize a mapMpStatus(status) function covering approval, pending, rejection, cancellation, refund, and chargeback transitions."
+      }
+    },
+    {
+      "id": "IDEM-05",
+      "pillar": "idempotency_consistency",
+      "severity": "P2",
+      "weight": 1,
+      "appliesTo": ["all"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Persistência dos IDs oficiais para conciliação",
+        "en": "Persistence of official IDs for reconciliation"
+      },
+      "why": {
+        "pt": "Sem payment_id/order_id/merchant_order_id salvos no banco, suporte e financeiro não conseguem auditar disputas nem rodar a homologação manual.",
+        "en": "Without saving payment_id/order_id/merchant_order_id, support and finance cannot resolve disputes or submit manual homologation IDs."
+      },
+      "passCriteria": {
+        "pt": "Schema/persistência grava mp_payment_id ou mp_order_id (e status_detail/updated_at) vinculado ao external_reference.",
+        "en": "Database schema stores mp_payment_id or mp_order_id (plus status_detail/updated_at) linked to external_reference."
+      },
+      "fixGuide": {
+        "pt": "Adicione colunas indexadas mp_payment_id / mp_order_id, mp_status e mp_status_detail na tabela de pedidos/pagamentos.",
+        "en": "Add indexed mp_payment_id / mp_order_id, mp_status, and mp_status_detail columns to your orders/payments table."
+      }
+    },
+    {
+      "id": "WH-01",
+      "pillar": "webhooks_reconciliation",
+      "severity": "P0",
+      "weight": 4,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Endpoint de Webhook HTTPS configurado (não depender de back_urls)",
+        "en": "HTTPS Webhook endpoint configured (never rely only on back_urls)"
+      },
+      "why": {
+        "pt": "Compradores fecham a aba após pagar Pix ou cartão; somente o Webhook server-to-server garante confirmação confiável e aprovação na qualidade.",
+        "en": "Buyers close tabs after paying via Pix or card; only server-to-server webhooks guarantee reliable confirmation and quality approval."
+      },
+      "passCriteria": {
+        "pt": "Rota POST de webhook implementada e notification_url configurada via HTTPS (ou documentada no Painel MP Developers).",
+        "en": "Webhook POST route implemented and notification_url configured over HTTPS (or documented in the MP Developers dashboard)."
+      },
+      "fixGuide": {
+        "pt": "Crie um endpoint POST público HTTPS dedicado (ex: /api/webhooks/mercadopago) e cadastre-o no Painel MP e/ou em notification_url.",
+        "en": "Create a dedicated public HTTPS POST endpoint (e.g., /api/webhooks/mercadopago) and register it in the MP dashboard and/or notification_url."
+      }
+    },
+    {
+      "id": "WH-02",
+      "pillar": "webhooks_reconciliation",
+      "severity": "P0",
+      "weight": 5,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Validação HMAC-SHA256 de x-signature com manifest oficial e lowercase",
+        "en": "HMAC-SHA256 x-signature validation with official manifest and lowercase"
+      },
+      "why": {
+        "pt": "Sem validar x-signature, qualquer pessoa pode enviar POST falso aprovando pedidos. Esquecer lowercase em data.id alfanumérico causa 401 falso em Orders.",
+        "en": "Without x-signature validation, attackers can forge fake approval POSTs. Forgetting lowercase on alphanumeric data.id breaks Orders validation with 401."
+      },
+      "passCriteria": {
+        "pt": "Extrai ts/v1 de x-signature, x-request-id do header e data.id da query (toLowerCase()), omite ausentes no manifest id:...;request-id:...;ts:...;, calcula HMAC-SHA256 e compara em tempo constante.",
+        "en": "Extracts ts/v1 from x-signature, x-request-id header, and query data.id (toLowerCase()), omits missing fields from id:...;request-id:...;ts:...;, computes HMAC-SHA256, and uses constant-time compare."
+      },
+      "fixGuide": {
+        "pt": "Use crypto.timingSafeEqual (Node) / hmac.compare_digest (Python) / hash_equals (PHP) com o secret MP_WEBHOOK_SECRET e teste com scripts/test-webhook-signature.mjs.",
+        "en": "Use crypto.timingSafeEqual (Node) / hmac.compare_digest (Python) / hash_equals (PHP) with MP_WEBHOOK_SECRET and verify via scripts/test-webhook-signature.mjs."
+      }
+    },
+    {
+      "id": "WH-03",
+      "pillar": "webhooks_reconciliation",
+      "severity": "P0",
+      "weight": 3,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Reconsulta autoritativa na API MP ao processar webhook",
+        "en": "Authoritative MP API re-fetch when processing webhook"
+      },
+      "why": {
+        "pt": "Notificações podem chegar fora de ordem ou conter apenas o ID. A fonte oficial da verdade é sempre GET /v1/payments/{id} ou GET /v1/orders/{id}.",
+        "en": "Notifications can arrive out of order or contain only IDs. Always fetch authoritative state from GET /v1/payments/{id} or GET /v1/orders/{id}."
+      },
+      "passCriteria": {
+        "pt": "Handler do webhook consulta a API oficial do Mercado Pago pelo ID recebido antes de atualizar o pedido interno.",
+        "en": "Webhook handler queries the official Mercado Pago API using the notified ID before updating internal order state."
+      },
+      "fixGuide": {
+        "pt": "Extraia data.id e chame payment.get({ id }) ou order.get({ id }) (GET autenticado com Access Token) para ler status, valor e external_reference reais.",
+        "en": "Extract data.id and call payment.get({ id }) or order.get({ id }) (authenticated GET) to read real status, amount, and external_reference."
+      }
+    },
+    {
+      "id": "WH-04",
+      "pillar": "webhooks_reconciliation",
+      "severity": "P1",
+      "weight": 1,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Resposta rápida HTTP 200 OK no webhook",
+        "en": "Fast HTTP 200 OK webhook acknowledgement"
+      },
+      "why": {
+        "pt": "Se o endpoint demorar para responder (ex: gerando PDF ou enviando e-mail síncrono), o Mercado Pago considera falha e dispara retries contínuos.",
+        "en": "If the endpoint blocks on heavy tasks (PDFs, emails), Mercado Pago times out and fires repeated retry storms."
+      },
+      "passCriteria": {
+        "pt": "Endpoint valida assinatura, responde 200 OK rapidamente (< 3s) e delega tarefas pesadas a fila/processamento assíncrono.",
+        "en": "Endpoint validates signature, returns 200 OK quickly (< 3s), and offloads heavy work to a queue/background task."
+      },
+      "fixGuide": {
+        "pt": "Enfileire o evento após validar a assinatura (ou responda 200 antes de tarefas lentas em runtimes compatíveis) garantindo observabilidade de falhas.",
+        "en": "Enqueue the event right after signature verification (or return 200 before slow side effects) with proper failure monitoring."
+      }
+    },
+    {
+      "id": "WH-05",
+      "pillar": "webhooks_reconciliation",
+      "severity": "P1",
+      "weight": 1,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Tratamento de tópicos e eventos desconhecidos/fora de ordem",
+        "en": "Graceful handling of topics and out-of-order events"
+      },
+      "why": {
+        "pt": "Retornar HTTP 500 para tópicos não utilizados (ex: merchant_order) gera enxurrada de retries e alertas de saúde no painel.",
+        "en": "Returning HTTP 500 for unhandled topics (e.g., merchant_order) causes retry storms and health alerts in the developer dashboard."
+      },
+      "passCriteria": {
+        "pt": "Switch/filtro explícito de type/topic (payment, order, merchant_order, chargebacks); eventos ignorados respondem 200 OK sem exceção.",
+        "en": "Explicit topic/type filter (payment, order, merchant_order, chargebacks); ignored events return 200 OK cleanly."
+      },
+      "fixGuide": {
+        "pt": "Filtre req.body.type / req.query.topic explicitamente e retorne 200 OK imediato para eventos fora do escopo ou sem alteração de estado.",
+        "en": "Explicitly filter req.body.type / req.query.topic and return 200 OK for out-of-scope or already-applied events."
+      }
+    },
+    {
+      "id": "WH-06",
+      "pillar": "webhooks_reconciliation",
+      "severity": "P2",
+      "weight": 1,
+      "appliesTo": ["all"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Rotina de reconciliação/polling fallback para pedidos pendentes",
+        "en": "Fallback reconciliation/polling job for pending orders"
+      },
+      "why": {
+        "pt": "Quedas momentâneas de rede ou deploy durante um webhook podem deixar pedidos presos em 'pending' mesmo após o pagamento.",
+        "en": "Transient network drops or deploys during webhook delivery can leave orders stuck in 'pending' even after payment succeeds."
+      },
+      "passCriteria": {
+        "pt": "Cron job ou tarefa agendada reconsulta periodicamente pedidos pendentes/em aberto há mais de X minutos na API do Mercado Pago.",
+        "en": "Scheduled cron job periodically re-queries open/pending orders older than X minutes against the Mercado Pago API."
+      },
+      "fixGuide": {
+        "pt": "Implemente uma rotina diária/horária que busca pedidos 'pending' no BD e reconcilia o status usando GET /v1/payments/search ou GET /v1/orders.",
+        "en": "Add an hourly/daily reconciliation job that scans 'pending' orders and syncs status via GET /v1/payments/search or GET /v1/orders."
+      }
+    },
+    {
+      "id": "UX-01",
+      "pillar": "ux_sandbox_homologation",
+      "severity": "P1",
+      "weight": 2,
+      "appliesTo": ["checkout_pro"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "back_urls (success/pending/failure) e auto_return coerentes",
+        "en": "Coherent back_urls (success/pending/failure) and auto_return"
+      },
+      "why": {
+        "pt": "Configurar auto_return: 'approved' sem back_urls.success HTTPS faz a criação da preferência falhar com erro 400 na API.",
+        "en": "Setting auto_return: 'approved' without a valid HTTPS back_urls.success causes preference creation to fail with HTTP 400."
+      },
+      "passCriteria": {
+        "pt": "back_urls define success, pending e failure; se auto_return estiver ativo, back_urls.success é uma URL HTTPS válida.",
+        "en": "back_urls defines success, pending, and failure; if auto_return is set, back_urls.success is a valid HTTPS URL."
+      },
+      "fixGuide": {
+        "pt": "Preencha as três URLs em back_urls com https:// e só ative auto_return: 'approved' quando back_urls.success não for localhost HTTP.",
+        "en": "Populate all three back_urls over https:// and enable auto_return: 'approved' only when back_urls.success is a valid non-local HTTPS URL."
+      }
+    },
+    {
+      "id": "UX-02",
+      "pillar": "ux_sandbox_homologation",
+      "severity": "P1",
+      "weight": 2,
+      "appliesTo": ["checkout_bricks"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Inicialização e cleanup (unmount) correto dos Checkout Bricks",
+        "en": "Proper Checkout Bricks initialization and unmount cleanup"
+      },
+      "why": {
+        "pt": "Sem unmount() em SPAs (React StrictMode, Vue, etc.), o formulário do Brick é renderizado duplicado e gera erros de estado/tokenização.",
+        "en": "Without unmount() in SPAs (React StrictMode, Vue, etc.), Bricks render duplicated iframes and trigger tokenization errors."
+      },
+      "passCriteria": {
+        "pt": "Brick inicializado com Public Key + locale correto e cleanup chamando unmount() (ou SDK oficial React wrapper) ao desmontar.",
+        "en": "Brick initialized with Public Key + locale and properly cleaned up via unmount() (or official React wrapper) on teardown."
+      },
+      "fixGuide": {
+        "pt": "Chame controller.unmount() no return do useEffect (ou onUnmounted) e mantenha container único e estável para o Brick.",
+        "en": "Invoke controller.unmount() inside the useEffect cleanup (or onUnmounted) and keep a stable single DOM container for the Brick."
+      }
+    },
+    {
+      "id": "UX-03",
+      "pillar": "ux_sandbox_homologation",
+      "severity": "P1",
+      "weight": 2,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Proteção contra duplo clique e mensagens amigáveis de status_detail",
+        "en": "Double-submit guard and friendly status_detail messages"
+      },
+      "why": {
+        "pt": "Exibir códigos técnicos crus (cc_rejected_other_reason) confunde o usuário e aumenta abandono e tentativas duplicadas.",
+        "en": "Showing raw error codes (cc_rejected_other_reason) confuses buyers, hurting conversion and triggering duplicate retries."
+      },
+      "passCriteria": {
+        "pt": "UI bloqueia botão durante envio (disabled/loading) e traduz status_detail (cc_rejected_*) em orientação acionável.",
+        "en": "UI disables submit while loading and maps status_detail (cc_rejected_*) to clear, actionable messages."
+      },
+      "fixGuide": {
+        "pt": "Controle estado isSubmitting no botão de pagar e crie um dicionário de mensagens para cc_rejected_insufficient_amount, bad_filled_security_code, call_for_authorize, etc.",
+        "en": "Track isSubmitting on the pay button and map status_detail codes (insufficient_amount, bad_filled_security_code, call_for_authorize, etc.) to human messages."
+      }
+    },
+    {
+      "id": "UX-04",
+      "pillar": "ux_sandbox_homologation",
+      "severity": "P1",
+      "weight": 1,
+      "appliesTo": ["pix"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Fluxo Pix completo (QR Code, Copia e Cola, expiração)",
+        "en": "Complete Pix flow (QR Code, Copy-Paste code, expiration)"
+      },
+      "why": {
+        "pt": "Clientes mobile dependem do botão Copia e Cola; sem exibição de expiração e atualização de status o comprador não sabe se pagou corretamente.",
+        "en": "Mobile buyers rely on the Copy-Paste code; without expiration display and status refresh, conversion drops sharply."
+      },
+      "passCriteria": {
+        "pt": "Renderiza qr_code_base64 (imagem QR), qr_code (copiar/colar), prazo de expiração e consulta/atualização de confirmação.",
+        "en": "Renders qr_code_base64 (QR image), qr_code (copy-paste), expiration time, and confirmation polling/update."
+      },
+      "fixGuide": {
+        "pt": "Leia point_of_interaction.transaction_data (qr_code e qr_code_base64), adicione botão Copiar com feedback e exiba contagem/data de expiração.",
+        "en": "Read point_of_interaction.transaction_data (qr_code and qr_code_base64), add a copy button with feedback, and display expiration time."
+      }
+    },
+    {
+      "id": "UX-05",
+      "pillar": "ux_sandbox_homologation",
+      "severity": "P1",
+      "weight": 1,
+      "appliesTo": ["boleto"],
+      "allowNa": true,
+      "autoCheckable": true,
+      "title": {
+        "pt": "Fluxo Boleto completo (PDF, linha digitável e vencimento)",
+        "en": "Complete Boleto flow (PDF link, barcode/digitable line, due date)"
+      },
+      "why": {
+        "pt": "Sem link PDF, código digitável e aviso de prazo de compensação bancária, compradores abrem suporte ou geram boletos duplicados.",
+        "en": "Without the PDF link, digitable line, and clearing-time notice, buyers contact support or generate duplicate slips."
+      },
+      "passCriteria": {
+        "pt": "Exibe external_resource_url (PDF), barcode/linha digitável copiável, data de vencimento e aviso de compensação (1-3 dias úteis).",
+        "en": "Displays external_resource_url (PDF), copyable barcode/digitable line, due date, and bank clearing notice (1-3 business days)."
+      },
+      "fixGuide": {
+        "pt": "Retorne transaction_details.external_resource_url e barcode.content/digitable_line do pagamento e renderize com instruções claras de vencimento.",
+        "en": "Return transaction_details.external_resource_url and barcode.content/digitable_line and display with clear due-date instructions."
+      }
+    },
+    {
+      "id": "UX-06",
+      "pillar": "ux_sandbox_homologation",
+      "severity": "P1",
+      "weight": 2,
+      "appliesTo": ["all"],
+      "allowNa": false,
+      "autoCheckable": false,
+      "title": {
+        "pt": "Validação E2E em Sandbox (Vendedor + Comprador teste + cartões oficiais)",
+        "en": "E2E Sandbox validation (Test Seller + Test Buyer + official test cards)"
+      },
+      "why": {
+        "pt": "Auditoria estática não substitui a prova em execução de que webhook, assinatura, redirecionamento e status funcionam ponta a ponta.",
+        "en": "Static code checks cannot replace runtime proof that webhooks, signatures, redirects, and status updates succeed end-to-end."
+      },
+      "passCriteria": {
+        "pt": "Compra aprovada (APRO) e recusada (FUND/OTHE) executadas em Sandbox com Conta Teste Comprador em aba anônima e webhook autenticado confirmado com HTTP 200.",
+        "en": "Approved (APRO) and rejected (FUND/OTHE) Sandbox purchases executed with Test Buyer in an incognito window and authenticated webhook confirmed HTTP 200."
+      },
+      "fixGuide": {
+        "pt": "Execute o roteiro em references/02-credentials-and-sandbox.md usando contas de teste separadas, valide o webhook com scripts/test-webhook-signature.mjs e registre as evidências.",
+        "en": "Follow references/02-credentials-and-sandbox.md using separate test accounts, probe the webhook with scripts/test-webhook-signature.mjs, and record evidence."
+      }
+    }
+  ]
+}

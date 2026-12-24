@@ -1,0 +1,31 @@
+{
+  "name": "mercado-pago-checkout-audit",
+  "version": "1.0.0",
+  "description": "Cross-AI Skill and deterministic audit suite to validate Mercado Livre / Mercado Pago web checkout integrations up to 100% readiness before official homologation.",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node tests/run-tests.mjs",
+    "scan": "node skills/mercado-pago-checkout-audit/scripts/scan-project.mjs",
+    "score": "node skills/mercado-pago-checkout-audit/scripts/score-audit.mjs",
+    "webhook:test": "node skills/mercado-pago-checkout-audit/scripts/test-webhook-signature.mjs",
+    "sandbox:check": "node skills/mercado-pago-checkout-audit/scripts/check-sandbox-api.mjs",
+    "export:web": "node scripts/export-web-prompt.mjs",
+    "install:skill": "node scripts/install-skill.mjs"
+  },
+  "keywords": [
+    "mercado-pago",
+    "mercado-livre",
+    "checkout-pro",
+    "checkout-bricks",
+    "orders-api",
+    "webhook",
+    "audit",
+    "agent-skill",
+    "agentskills"
+  ],
+  "license": "MIT",
+  "dependencies": {}
+}

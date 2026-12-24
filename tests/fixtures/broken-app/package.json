@@ -1,0 +1,8 @@
+{
+  "name": "broken-mp-app",
+  "version": "1.0.0",
+  "dependencies": {
+    "express": "^4.19.2",
+    "mercadopago": "^1.5.17"
+  }
+}

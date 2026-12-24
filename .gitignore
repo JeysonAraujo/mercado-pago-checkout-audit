@@ -1,0 +1,10 @@
+node_modules/
+.mp-audit/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+!.env.example
+!tests/fixtures/ready-app/.env.example
+!tests/fixtures/broken-app/.env
